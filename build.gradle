@@ -3,7 +3,7 @@
  */
 buildscript {
     ext {
-        vXnat = "1.11.0-SNAPSHOT"   // jakarta / Tomcat 10 line
+        vXnat = "1.12.0-SNAPSHOT"   // jakarta / Tomcat 10 line
         vPluginVersion = "3.8.1-SNAPSHOT"
         vPluginDescription = "ICR/XNAT OHIF Viewer Plugin"
         vEtherJ = "1.1.6"
