@@ -34,7 +34,7 @@
  *********************************************************************/
 package org.nrg.xnatx.roi.nifti;
 
-import icr.etherj.Displayable;
+import icr.etherj2.Displayable;
 
 /**
  *

@@ -34,7 +34,7 @@
  *********************************************************************/
 package org.nrg.xnatx.roi.nifti;
 
-import icr.etherj.AbstractDisplayable;
+import icr.etherj2.AbstractDisplayable;
 import java.io.PrintStream;
 import java.util.Arrays;
 

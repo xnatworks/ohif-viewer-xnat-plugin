@@ -34,7 +34,7 @@
  *********************************************************************/
 package org.nrg.xnatx.dicomweb.service.inputcreator;
 
-import icr.etherj.PathScan;
+import icr.etherj2.PathScan;
 import lombok.extern.slf4j.Slf4j;
 import org.dcm4che3.data.Attributes;
 import org.nrg.xdat.om.XnatImagesessiondata;

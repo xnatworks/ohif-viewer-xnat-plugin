@@ -35,7 +35,7 @@
 package org.nrg.xnatx.roi.nifti;
 
 import com.google.common.io.LittleEndianDataInputStream;
-import icr.etherj.IoUtils;
+import icr.etherj2.IoUtils;
 import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.IOException;

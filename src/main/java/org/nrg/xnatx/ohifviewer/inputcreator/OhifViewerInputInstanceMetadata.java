@@ -1,10 +1,10 @@
 package org.nrg.xnatx.ohifviewer.inputcreator;
 
-import icr.etherj.dicom.SopInstance;
-import org.dcm4che2.data.DicomElement;
-import org.dcm4che2.data.DicomObject;
-import org.dcm4che2.data.Tag;
+import icr.etherj2.dicom.SopInstance;
+import org.dcm4che3.data.Attributes;
+import org.dcm4che3.data.Tag;
 import org.nrg.xnatx.ohifviewer.ViewerUtils;
+import org.nrg.xnatx.plugin.DicomAttributeUtils;
 
 import java.util.Arrays;
 
@@ -68,7 +68,7 @@ public class OhifViewerInputInstanceMetadata extends OhifViewerInputItem
         SOPInstanceUID = sop.getUid();
 
         if (ViewerUtils.isDisplayableSopClass(sop.getSopClassUid())) {
-            DicomObject dcm = sop.getDicomObject();
+            Attributes dcm = sop.getAttributes();
             String[] emptyStrArray = new String[]{};
             AcquisitionNumber = dcm.getInt(Tag.AcquisitionNumber, 0);
             PhotometricInterpretation = dcm.getString(Tag.PhotometricInterpretation, "");
@@ -77,7 +77,7 @@ public class OhifViewerInputInstanceMetadata extends OhifViewerInputItem
             PixelRepresentation = dcm.getInt(Tag.PixelRepresentation, 1);
             SamplesPerPixel = dcm.getInt(Tag.SamplesPerPixel, 1);
             HighBit = dcm.getInt(Tag.HighBit, 15);
-            ImageType = dcm.getStrings(Tag.ImageType, emptyStrArray);
+            ImageType = DicomAttributeUtils.getStrings(dcm, Tag.ImageType, emptyStrArray);
             WindowWidth = DataUtils.getDSArray(dcm, Tag.WindowWidth, 0);
             WindowCenter = DataUtils.getDSArray(dcm, Tag.WindowCenter, 0);
             RescaleIntercept = DataUtils.getDSValue(dcm, Tag.RescaleIntercept, 0.0);
@@ -170,7 +170,7 @@ public class OhifViewerInputInstanceMetadata extends OhifViewerInputItem
  */
 class DataUtils
 {
-    public static double[] getDSArray(DicomObject dcm, int tag, double defaultValue)
+    public static double[] getDSArray(Attributes dcm, int tag, double defaultValue)
     {
         double[] dsArray;
 
@@ -195,7 +195,7 @@ class DataUtils
         return dsArray;
     }
 
-    public static double getDSValue(DicomObject dcm, int tag, double defaultValue)
+    public static double getDSValue(Attributes dcm, int tag, double defaultValue)
     {
         double dsValue;
 

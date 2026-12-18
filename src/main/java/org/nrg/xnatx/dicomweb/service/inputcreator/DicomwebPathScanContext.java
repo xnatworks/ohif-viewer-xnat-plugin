@@ -34,13 +34,12 @@
  *********************************************************************/
 package org.nrg.xnatx.dicomweb.service.inputcreator;
 
-import icr.etherj.PathScanContext;
+import icr.etherj2.PathScanContext;
 import lombok.extern.slf4j.Slf4j;
 import org.dcm4che3.data.Attributes;
 import org.dcm4che3.data.Tag;
 import org.nrg.xnatx.dicomweb.conf.DicomwebDeviceConfiguration;
 
-import java.io.File;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Map;
@@ -64,9 +63,9 @@ public class DicomwebPathScanContext implements PathScanContext<Attributes>
 		return dicomwebInput;
 	}
 
-	public void notifyItemFound(File file, Attributes attrs)
+	public void notifyItemFound(Path path, Attributes attrs)
 	{
-		processInstance(attrs, file.toPath());
+		processInstance(attrs, path);
 	}
 
 	@Override
