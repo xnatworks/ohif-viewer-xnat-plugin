@@ -6,7 +6,7 @@ buildscript {
         vXnat = "1.10.0"
         vPluginVersion = "3.8.0"
         vPluginDescription = "ICR/XNAT OHIF Viewer Plugin"
-        vEtherJ = "1.1.6"
+        vEtherJ2 = "0.2"
     }
 }
 
@@ -66,7 +66,6 @@ dependencies {
     implementation("org.nrg:automation") { transitive = false }
     implementation("org.nrg:config") { transitive = false }
     implementation("org.nrg:dicomtools") { transitive = false }
-    implementation("org.nrg:dicom-xnat-mx") { transitive = false }
     implementation("org.nrg:dicom-xnat-sop") { transitive = false }
     implementation("org.nrg:framework")
     implementation("org.nrg:prefs") { transitive = false }
@@ -89,7 +88,6 @@ dependencies {
 
     implementation("org.slf4j:slf4j-api") { transitive = false }
     implementation("org.slf4j:slf4j-log4j12") { transitive = false }
-    implementation("dcm4che:dcm4che-core") { transitive = false }
     implementation("com.google.code.gson:gson") { transitive = false }
 
     // ICR DICOMweb
@@ -111,10 +109,12 @@ dependencies {
     implementation("ch.qos.logback:logback-classic") { transitive = false }
     implementation("ch.qos.logback:logback-core") { transitive = false }
      // EtherJ
-    implementAndInclude("icr.etherj:etherj-core:${vEtherJ}") { transitive = false }
+    implementAndInclude("icr.etherj2:etherj2-core:${vEtherJ2}") { transitive = false }
 
     testImplementation "org.slf4j:slf4j-nop"
-    testImplementation "junit:junit"
+    testImplementation "org.junit.jupiter:junit-jupiter-api"
+    testRuntimeOnly "org.junit.jupiter:junit-jupiter-engine"
+    testRuntimeOnly "org.junit.platform:junit-platform-launcher"
 }
 
 test {

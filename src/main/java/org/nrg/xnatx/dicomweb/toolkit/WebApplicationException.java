@@ -1,6 +1,6 @@
 package org.nrg.xnatx.dicomweb.toolkit;
 
-import icr.etherj.Displayable;
+import icr.etherj2.Displayable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 

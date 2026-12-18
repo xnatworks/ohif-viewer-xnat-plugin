@@ -1,3 +1,12 @@
+**Unreleased**
+
+- Moved from dcm4che 2 to dcm4che 5 so the plugin loads on XNAT 1.11, which no longer ships dcm4che 2. It still works on XNAT 1.10.
+- Replaced etherj-core 1.1.6 (built on dcm4che 2) with etherj2-core 0.2 (built on dcm4che 5).
+- Vendored the EtherJ NIfTI classes, which etherj2-core does not include, into `org.nrg.xnatx.roi.nifti`.
+- Removed the unused `OhifRoiApi.segToNifti()`, whose only call had long been commented out.
+- Dropped the unused `dicom-xnat-mx` dependency; `SOPModel` comes from `dicom-xnat-sop` on both XNAT 1.10 and 1.11.
+- Added unit tests (JUnit 5) for the dcm4che 5 helpers and NIfTI reading and writing.
+
 **3.8.0**
 
 - Updated codebase to compile in Java21 
