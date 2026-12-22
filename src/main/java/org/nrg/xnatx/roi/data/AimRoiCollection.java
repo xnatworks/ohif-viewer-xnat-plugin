@@ -83,6 +83,15 @@ public class AimRoiCollection extends AbstractRoiCollection
 		try
 		{
 			iac = parser.parse(new ByteArrayInputStream(rawBytes));
+			if (iac == null)
+			{
+				// etherj2-core returns null, where etherj-core threw
+				// IllegalArgumentException, for a document that is not an
+				// AIM ImageAnnotationCollection
+				throw new PluginException(
+					"Not an AIM ImageAnnotationCollection document",
+					PluginCode.HttpUnprocessableEntity);
+			}
 			buildUidSets();
 		}
 		catch (XmlException ex)

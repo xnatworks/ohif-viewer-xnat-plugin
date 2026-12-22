@@ -112,6 +112,12 @@ public class AimConversionHelper extends AbstractConversionHelper
 		{
 			XmlParser parser = Aim.xmlParser();
 			ImageAnnotationCollection iac = parser.parse(roiCollection.getStream());
+			if (iac == null)
+			{
+				throw new PluginException(
+					"Not an AIM ImageAnnotationCollection document",
+					PluginCode.HttpUnprocessableEntity);
+			}
 			logger.debug("IAC read: {}", iac.getDescription());
 
 			RoiConverter converter = DicomToolkit.getToolkit().createRoiConverter();
