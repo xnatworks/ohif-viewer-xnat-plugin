@@ -43,25 +43,15 @@ public class OhifViewerInputInstanceMetadata extends OhifViewerInputItem
     {
         Columns = sop.getColumnCount();
         FrameOfReferenceUID = sop.getFrameOfReferenceUid();
-        ImageOrientationPatient = sop.getImageOrientationPatient();
-        for (int i = 0; i < ImageOrientationPatient.length; i++)
-        {
-            if (Double.isNaN(ImageOrientationPatient[i]))
-                ImageOrientationPatient[i] = 0.0;
-        }
-        ImagePositionPatient = sop.getImagePositionPatient();
-        for (int i = 0; i < ImagePositionPatient.length; i++)
-        {
-            if (Double.isNaN(ImagePositionPatient[i]))
-                ImagePositionPatient[i] = 0.0;
-        }
+        Attributes geometry = sop.getAttributes();
+        ImageOrientationPatient = geometry(geometry, Tag.ImageOrientationPatient, 6, 0.0);
+        ImagePositionPatient = geometry(geometry, Tag.ImagePositionPatient, 3, 0.0);
         InstanceNumber = sop.getInstanceNumber();
         NumberOfFrames = sop.getNumberOfFrames();
-        PixelSpacing = sop.getPixelSpacing();
-        for (int i = 0; i < PixelSpacing.length; i++)
+        PixelSpacing = geometry(geometry, Tag.PixelSpacing, 2, 1.0);
+        if ((PixelSpacing[0] <= 0.0) || (PixelSpacing[1] <= 0.0))
         {
-            if (Double.isNaN(PixelSpacing[i]))
-                PixelSpacing[i] = 1.0;
+            Arrays.fill(PixelSpacing, 1.0);
         }
         Rows = sop.getRowCount();
         SOPClassUID = sop.getSopClassUid();
@@ -84,6 +74,41 @@ public class OhifViewerInputInstanceMetadata extends OhifViewerInputItem
             RescaleSlope = DataUtils.getDSValue(dcm, Tag.RescaleSlope, 1.0);
             RescaleType = dcm.getString(Tag.RescaleType, "");
         }
+    }
+
+    /**
+     * Returns {@code length} values of a DS element, as etherj-core 1.1.6 with
+     * dcm4che 2 did: {@code fill} for every value when the element is absent,
+     * empty, unparseable or of the wrong length, and {@code fill} for each NaN.
+     * etherj2-core 0.2 returns zeros for an empty element and fails on a
+     * malformed one, so the element is read here rather than through
+     * {@link SopInstance}.
+     */
+    static double[] geometry(Attributes dcm, int tag, int length, double fill)
+    {
+        double[] result = new double[length];
+        Arrays.fill(result, fill);
+        double[] values;
+        try
+        {
+            values = ((dcm != null) && dcm.containsValue(tag)) ? dcm.getDoubles(tag) : null;
+        }
+        catch (RuntimeException ex)
+        {
+            values = null;
+        }
+        if ((values == null) || (values.length != length))
+        {
+            return result;
+        }
+        for (int i = 0; i < length; i++)
+        {
+            if (!Double.isNaN(values[i]))
+            {
+                result[i] = values[i];
+            }
+        }
+        return result;
     }
 
     public int getAcquisitionNumber() {
