@@ -21,6 +21,8 @@ import org.dcm4che3.io.DicomOutputStream;
  */
 public final class DicomAttributeUtils
 {
+	private static final String PresentationStatePrefix = "1.2.840.10008.5.1.4.1.1.11";
+
 	/**
 	 * Returns the doubles at a tag path, or null if any sequence, item or the
 	 * element along the path is missing.
@@ -68,6 +70,18 @@ public final class DicomAttributeUtils
 	{
 		String[] values = dcm.getStrings(tag);
 		return ((values == null) || (values.length == 0)) ? defaultValue : values;
+	}
+
+	/**
+	 * Returns false for objects that etherj-core 1.1.6's path scan skipped and
+	 * etherj2-core 0.2's does not: objects without a SOP Class UID, and
+	 * presentation states (SOP classes under 1.2.840.10008.5.1.4.1.1.11).
+	 * Scan contexts that used etherj-core call this to keep the old results.
+	 */
+	public static boolean isScannable(Attributes dcm)
+	{
+		String sopClassUid = dcm.getString(Tag.SOPClassUID);
+		return (sopClassUid != null) && !sopClassUid.startsWith(PresentationStatePrefix);
 	}
 
 	/**

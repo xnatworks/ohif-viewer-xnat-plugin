@@ -4,6 +4,7 @@ import icr.etherj2.PathScanContext;
 import icr.etherj2.dicom.*;
 import org.dcm4che3.data.Attributes;
 import org.nrg.xnatx.ohifviewer.ViewerUtils;
+import org.nrg.xnatx.plugin.DicomAttributeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -39,6 +40,9 @@ public class CustomDicomReceiver implements PathScanContext<Attributes> {
 
     @Override
     public void notifyItemFound(Path path, Attributes dcm) {
+        if (!DicomAttributeUtils.isScannable(dcm)) {
+            return;
+        }
         processSopInst(toolkit.createSopInstance(path.toFile(), dcm));
     }
 

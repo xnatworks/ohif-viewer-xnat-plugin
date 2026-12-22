@@ -380,7 +380,7 @@ public class DsdUtils
 		public void notifyItemFound(Path path, Attributes dcm)
 		{
 			String uid = dcm.getString(Tag.SeriesInstanceUID);
-			if (seriesUid.equals(uid))
+			if (seriesUid.equals(uid) && DicomAttributeUtils.isScannable(dcm))
 			{
 				// Exclude pixel data to save RAM
 				dcmMap.put(dcm.getString(Tag.SOPInstanceUID),
