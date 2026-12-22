@@ -1,3 +1,8 @@
+/*********************************************************************
+ * This file is part of the OHIF Viewer XNAT plugin and is distributed
+ * under the BSD 3-clause licence in the LICENSE file at the root of
+ * this repository.
+ *********************************************************************/
 package org.nrg.xnatx.plugin;
 
 import java.io.IOException;
@@ -11,13 +16,23 @@ import org.dcm4che3.data.VR;
 import org.dcm4che3.io.DicomOutputStream;
 
 /**
- * Helpers for dcm4che 5 {@link Attributes} that stand in for dcm4che 2
- * {@code DicomObject} methods with no direct equivalent: tag paths through
- * nested sequences, and string arrays with a default value.
+ * Helpers for dcm4che 5 {@link Attributes}, written for the move from
+ * dcm4che 2 and etherj-core to dcm4che 5 and etherj2-core:
+ * <ul>
+ * <li>{@link #getDoubles}, {@link #setDoubles} and {@link #getStrings} stand
+ * in for dcm4che 2 {@code DicomObject} methods with no direct equivalent: tag
+ * paths through nested sequences, and string arrays with a default
+ * value;</li>
+ * <li>{@link #withoutPixelData} and {@link #writePart10} replace dcm4che 2's
+ * {@code exclude} and {@code writeDicomFile};</li>
+ * <li>{@link #isScannable} and {@link #mergeSharedFunctionalGroups} keep
+ * behaviour that etherj-core 1.1.6 had and etherj2-core 0.2 lacks.</li>
+ * </ul>
  *
  * <p>A tag path has the form {@code {seqTag, itemIndex, seqTag, itemIndex,
  * ..., tag}}: an odd number of ints, alternating sequence tags and zero-based
- * item indexes, ending in the tag of the element itself.</p>
+ * item indexes, ending in the tag of the element itself. Item indexes must
+ * not be negative.</p>
  */
 public final class DicomAttributeUtils
 {
@@ -142,10 +157,12 @@ public final class DicomAttributeUtils
 	/**
 	 * Writes the attributes as a DICOM Part 10 file (preamble, "DICM", file
 	 * meta information, data set), as dcm4che 2's
-	 * {@code DicomOutputStream.writeDicomFile()} did. File meta information
-	 * elements (group 0002) found in {@code dcm} are written as the file meta
-	 * header and their transfer syntax is used for the data set. If there are
-	 * none, a header is created for Implicit VR Little Endian.
+	 * {@code DicomOutputStream.writeDicomFile()} did. The data set is written
+	 * in the Transfer Syntax UID found in {@code dcm}, or in Implicit VR Little
+	 * Endian if there is none. The file meta information is created for the
+	 * data set, and any other file meta information elements (group 0002) in
+	 * {@code dcm} replace the created ones, except the group length, which is
+	 * always computed.
 	 */
 	public static void writePart10(Attributes dcm, OutputStream stream)
 		throws IOException
@@ -155,16 +172,17 @@ public final class DicomAttributeUtils
 			.toArray();
 		Attributes dataset = new Attributes(dcm.size());
 		dataset.addNotSelected(dcm, fmiTags);
-		Attributes fmi;
-		if (fmiTags.length > 0)
+		String tsuid = dcm.getString(Tag.TransferSyntaxUID);
+		if ((tsuid == null) || tsuid.isEmpty())
 		{
-			fmi = new Attributes(fmiTags.length);
-			fmi.addSelected(dcm, fmiTags);
+			tsuid = UID.ImplicitVRLittleEndian;
 		}
-		else
-		{
-			fmi = dataset.createFileMetaInformation(UID.ImplicitVRLittleEndian);
-		}
+		Attributes fmi = dataset.createFileMetaInformation(tsuid);
+		Attributes given = new Attributes(fmiTags.length);
+		given.addSelected(dcm, fmiTags);
+		// Sorted, as addNotSelected requires
+		fmi.addNotSelected(given, Tag.FileMetaInformationGroupLength,
+			Tag.TransferSyntaxUID);
 		DicomOutputStream dos = new DicomOutputStream(stream,
 			UID.ExplicitVRLittleEndian);
 		dos.writeDataset(fmi, dataset);
@@ -178,6 +196,14 @@ public final class DicomAttributeUtils
 		{
 			throw new IllegalArgumentException(
 				"Tag path must have an odd number of elements");
+		}
+		for (int i=1; i<tagPath.length; i+=2)
+		{
+			if (tagPath[i] < 0)
+			{
+				throw new IllegalArgumentException(
+					"Negative item index in tag path: "+tagPath[i]);
+			}
 		}
 	}
 

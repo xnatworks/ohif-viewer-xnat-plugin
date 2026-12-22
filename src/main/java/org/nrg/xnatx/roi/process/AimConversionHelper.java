@@ -44,6 +44,7 @@ import icr.etherj2.dicom.DicomToolkit;
 import icr.etherj2.dicom.RoiConverter;
 import icr.etherj2.dicom.iod.Iods;
 import icr.etherj2.dicom.iod.RtStruct;
+import org.nrg.xnatx.plugin.DicomAttributeUtils;
 import org.nrg.xnatx.plugin.PluginCode;
 import org.nrg.xnatx.plugin.PluginException;
 import org.nrg.xnatx.roi.Constants;
@@ -54,8 +55,6 @@ import java.io.IOException;
 import java.util.HashSet;
 import java.util.Set;
 import org.dcm4che3.data.Attributes;
-import org.dcm4che3.data.Attributes;
-import org.nrg.xnatx.plugin.DicomAttributeUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
