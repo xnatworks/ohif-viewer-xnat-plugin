@@ -81,6 +81,51 @@ public final class DicomAttributeUtils
 	}
 
 	/**
+	 * Copies each functional group macro of a multi-frame object's Shared
+	 * Functional Groups Sequence into every item of its Per-Frame Functional
+	 * Groups Sequence that lacks that macro. A macro is either shared or per
+	 * frame, so this changes no value: it only makes every per-frame item
+	 * complete. etherj2-core 0.2's {@code DicomUtils.getFunctionGroup} reads a
+	 * macro from the per-frame item whenever one exists and never falls back to
+	 * the shared group, so without this, typical Enhanced MR and CT objects
+	 * (orientation and pixel measures shared, position per frame) fail ROI
+	 * conversion.
+	 *
+	 * <p>Only standard (even group) sequence elements of the shared item are
+	 * copied, and an element already present in a per-frame item is left
+	 * alone.</p>
+	 *
+	 * @param dcm a multi-frame object; modified in place
+	 * @return true if any per-frame item was changed
+	 */
+	public static boolean mergeSharedFunctionalGroups(Attributes dcm)
+	{
+		Attributes shared = dcm.getNestedDataset(Tag.SharedFunctionalGroupsSequence);
+		Sequence perFrame = dcm.getSequence(Tag.PerFrameFunctionalGroupsSequence);
+		if ((shared == null) || (perFrame == null) || perFrame.isEmpty())
+		{
+			return false;
+		}
+		int[] macroTags = Arrays.stream(shared.tags())
+			.filter(tag -> ((tag >>> 16) & 1) == 0)
+			.filter(tag -> shared.getVR(tag) == VR.SQ)
+			.toArray();
+		boolean changed = false;
+		for (Attributes frame : perFrame)
+		{
+			for (int tag : macroTags)
+			{
+				if (!frame.contains(tag))
+				{
+					frame.addSelected(shared, tag);
+					changed = true;
+				}
+			}
+		}
+		return changed;
+	}
+
+	/**
 	 * Writes the attributes as a DICOM Part 10 file (preamble, "DICM", file
 	 * meta information, data set), as dcm4che 2's
 	 * {@code DicomOutputStream.writeDicomFile()} did. File meta information

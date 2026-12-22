@@ -53,6 +53,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.dcm4che3.data.Attributes;
@@ -152,15 +153,19 @@ public abstract class AbstractConversionHelper
 			collectData.getLabel());
 		List<IcrRoicollectiondataSeriesuid> seriesUidList =
 			collectData.getReferences_seriesuid();
-		if (buildFromSpatialDataService(seriesUidList))
+		List<String> seriesUids = new ArrayList<>();
+		for (IcrRoicollectiondataSeriesuid collDataSeriesUid : seriesUidList)
+		{
+			seriesUids.add(collDataSeriesUid.getSeriesuid());
+		}
+		if (buildFromSpatialDataService(seriesUids))
 		{
 			return;
 		}
 		XnatImagesessiondata sessionData = collectData.getImageSessionData();
-		dcmMap = new HashMap<>();
-		for (IcrRoicollectiondataSeriesuid collDataSeriesUid : seriesUidList)
+		Map<String,String> scanPaths = new LinkedHashMap<>();
+		for (String seriesUid : seriesUids)
 		{
-			String seriesUid = collDataSeriesUid.getSeriesuid();
 			if ((seriesUid == null) || seriesUid.isEmpty())
 			{
 				logger.warn("Referenced series UIDs null or empty");
@@ -169,6 +174,26 @@ public abstract class AbstractConversionHelper
 			String scanId = getScanId(sessionData, seriesUid);
 			String scanPath = PluginUtils.getScanPath(sessionData, sessionData.getScanById(scanId));
 			logger.debug("Scan path: {}", scanPath);
+			scanPaths.put(seriesUid, scanPath);
+		}
+		buildFromScans(scanPaths);
+		logger.debug(String.format("%d items found for ROI collection %s",
+			dcmMap.size(), collectData.getLabel()));
+	}
+
+	/**
+	 * Builds the map by scanning each series' files (spatial data cache miss),
+	 * then stores the spatial data so later conversions can use the cache.
+	 *
+	 * @param scanPaths scan directory keyed by series instance UID
+	 */
+	void buildFromScans(Map<String,String> scanPaths) throws PluginException
+	{
+		dcmMap = new HashMap<>();
+		for (Map.Entry<String,String> entry : scanPaths.entrySet())
+		{
+			String seriesUid = entry.getKey();
+			String scanPath = entry.getValue();
 			Map<String,Attributes> dicomObjectMap = new HashMap<>();
 			DicomReceiver dcmRx = new DicomReceiver(seriesUid, dicomObjectMap);
 			PathScan<Attributes> scanner = DicomToolkit.getToolkit().createPathScan();
@@ -192,18 +217,21 @@ public abstract class AbstractConversionHelper
 			dcmMap.putAll(dicomObjectMap);
 		}
 		saveToSpatialDataService();
-		logger.debug(String.format("%d items found for ROI collection %s",
-			dcmMap.size(), collectData.getLabel()));
 	}
 
-	private boolean buildFromSpatialDataService(
-		List<IcrRoicollectiondataSeriesuid> seriesUidList)
+	/**
+	 * Builds the map from the spatial data cache.
+	 *
+	 * @param seriesUids the referenced series instance UIDs
+	 * @return false if the cache holds nothing for these series
+	 */
+	boolean buildFromSpatialDataService(List<String> seriesUids)
 	{
 		List<DicomSpatialData> dsdList = new ArrayList<>();
-		for (IcrRoicollectiondataSeriesuid uid : seriesUidList)
+		for (String seriesUid : seriesUids)
 		{
 			List<DicomSpatialData> found =
-				spatialDataService.findForSeries(uid.getSeriesuid());
+				spatialDataService.findForSeries(seriesUid);
 			if (found != null)
 			{
 				dsdList.addAll(found);
@@ -488,8 +516,12 @@ public abstract class AbstractConversionHelper
 			if (seriesUid.equals(uid))
 			{
 				// Exclude pixel data to save RAM
-				dcmMap.put(dcm.getString(Tag.SOPInstanceUID),
-					DicomAttributeUtils.withoutPixelData(dcm));
+				Attributes copy = DicomAttributeUtils.withoutPixelData(dcm);
+				// etherj2-core 0.2 reads a functional group only from the
+				// per-frame item when there is one, so give every per-frame
+				// item the shared macros it lacks.
+				DicomAttributeUtils.mergeSharedFunctionalGroups(copy);
+				dcmMap.put(dcm.getString(Tag.SOPInstanceUID), copy);
 			}
 		}
 
