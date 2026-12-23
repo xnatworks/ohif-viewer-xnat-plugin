@@ -45,6 +45,9 @@ import org.nrg.xft.security.UserI;
 import org.nrg.xnat.utils.WorkflowUtils;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
  *
@@ -54,6 +57,18 @@ public class ProcessUtils
 {
 	private final static Logger logger = LoggerFactory.getLogger(
 		ProcessUtils.class);
+
+	/**
+	 * Request parameter with the reason for a change, as in XNAT's own REST
+	 * API.
+	 */
+	public static final String EventReasonParameter = "event_reason";
+
+	/**
+	 * Reason recorded for ROI changes when the request gives none, so that
+	 * they work on sites that require a change justification.
+	 */
+	public static final String DefaultEventReason = "OHIF2";
 
 	/**
 	 *
@@ -73,7 +88,9 @@ public class ProcessUtils
 				EventUtils.newEventInstance(
 					EventUtils.CATEGORY.DATA,
 					EventUtils.TYPE.WEB_SERVICE,
-					actionDescription));
+					actionDescription,
+					eventReason(requestedEventReason()),
+					null));
 		}
 		catch (PersistentWorkflowUtils.JustificationAbsent |
 			PersistentWorkflowUtils.ActionNameAbsent |
@@ -84,6 +101,31 @@ public class ProcessUtils
 		}
 		logger.info("Workflow created: "+workflow.getId()+" - "+actionDescription);
 		return workflow;
+	}
+
+	/**
+	 * Returns the reason to record for a change: the one the client gave, or
+	 * {@link #DefaultEventReason}.
+	 *
+	 * @param requested the event_reason request parameter, may be null
+	 * @return the reason, never blank
+	 */
+	static String eventReason(String requested)
+	{
+		return ((requested == null) || requested.trim().isEmpty())
+			? DefaultEventReason
+			: requested.trim();
+	}
+
+	private static String requestedEventReason()
+	{
+		RequestAttributes attrs = RequestContextHolder.getRequestAttributes();
+		if (attrs instanceof ServletRequestAttributes)
+		{
+			return ((ServletRequestAttributes) attrs).getRequest()
+				.getParameter(EventReasonParameter);
+		}
+		return null;
 	}
 
 	/**
