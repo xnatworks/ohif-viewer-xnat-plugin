@@ -35,11 +35,11 @@
 package org.nrg.xnatx.roi.process;
 
 import com.google.common.collect.ImmutableMap;
-import icr.etherj.PathScan;
-import icr.etherj.PathScanContext;
-import icr.etherj.StringUtils;
-import icr.etherj.dicom.DicomToolkit;
-import icr.etherj.dicom.DicomUtils;
+import icr.etherj2.PathScan;
+import icr.etherj2.PathScanContext;
+import icr.etherj2.dicom.DicomToolkit;
+import icr.etherj2.dicom.DicomUtils;
+import org.nrg.xnatx.plugin.DicomAttributeUtils;
 import org.nrg.xnatx.plugin.PluginCode;
 import org.nrg.xnatx.plugin.PluginException;
 import org.nrg.xnatx.roi.Constants;
@@ -49,16 +49,16 @@ import org.nrg.xnatx.roi.data.RoiCollection;
 import org.nrg.xnatx.roi.service.DicomSpatialDataService;
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.dcm4che2.data.BasicDicomObject;
-import org.dcm4che2.data.DicomObject;
-import org.dcm4che2.data.SequenceDicomElement;
-import org.dcm4che2.data.Tag;
-import org.dcm4che2.data.VR;
+import org.dcm4che3.data.Attributes;
+import org.dcm4che3.data.Tag;
+import org.dcm4che3.data.VR;
 import org.nrg.xdat.model.XnatImagescandataI;
 import org.nrg.xdat.om.IcrRoicollectiondata;
 import org.nrg.xdat.om.IcrRoicollectiondataSeriesuid;
@@ -80,7 +80,7 @@ public abstract class AbstractConversionHelper
 	private final static Map<String,String> targetTypeDescs = new HashMap<>();
 	private final static Map<String,String> targetTypeFormats = new HashMap<>();
 
-	private Map<String,DicomObject> dcmMap = null;
+	private Map<String,Attributes> dcmMap = null;
 	protected final RoiCollection roiCollection;
 	protected final DicomSpatialDataService spatialDataService;
 	protected final String targetType;
@@ -116,7 +116,7 @@ public abstract class AbstractConversionHelper
 	}
 
 	@Override
-	public Map<String,DicomObject> getDicomObjectMap() throws PluginException
+	public Map<String,Attributes> getDicomObjectMap() throws PluginException
 	{
 		if (dcmMap == null)
 		{
@@ -147,19 +147,23 @@ public abstract class AbstractConversionHelper
 	{
 		IcrRoicollectiondata collectData = RoiUtils.getCollectionDataById(
 			roiCollection.getId());
-		logger.debug("Building DicomObject map for ROI collection "+
+		logger.debug("Building Attributes map for ROI collection "+
 			collectData.getLabel());
 		List<IcrRoicollectiondataSeriesuid> seriesUidList =
 			collectData.getReferences_seriesuid();
-		if (buildFromSpatialDataService(seriesUidList))
+		List<String> seriesUids = new ArrayList<>();
+		for (IcrRoicollectiondataSeriesuid collDataSeriesUid : seriesUidList)
+		{
+			seriesUids.add(collDataSeriesUid.getSeriesuid());
+		}
+		if (buildFromSpatialDataService(seriesUids))
 		{
 			return;
 		}
 		XnatImagesessiondata sessionData = collectData.getImageSessionData();
-		dcmMap = new HashMap<>();
-		for (IcrRoicollectiondataSeriesuid collDataSeriesUid : seriesUidList)
+		Map<String,String> scanPaths = new LinkedHashMap<>();
+		for (String seriesUid : seriesUids)
 		{
-			String seriesUid = collDataSeriesUid.getSeriesuid();
 			if ((seriesUid == null) || seriesUid.isEmpty())
 			{
 				logger.warn("Referenced series UIDs null or empty");
@@ -168,9 +172,29 @@ public abstract class AbstractConversionHelper
 			String scanId = getScanId(sessionData, seriesUid);
 			String scanPath = PluginUtils.getScanPath(sessionData, sessionData.getScanById(scanId));
 			logger.debug("Scan path: {}", scanPath);
-			Map<String,DicomObject> dicomObjectMap = new HashMap<>();
+			scanPaths.put(seriesUid, scanPath);
+		}
+		buildFromScans(scanPaths);
+		logger.debug(String.format("%d items found for ROI collection %s",
+			dcmMap.size(), collectData.getLabel()));
+	}
+
+	/**
+	 * Builds the map by scanning each series' files (spatial data cache miss),
+	 * then stores the spatial data so later conversions can use the cache.
+	 *
+	 * @param scanPaths scan directory keyed by series instance UID
+	 */
+	void buildFromScans(Map<String,String> scanPaths) throws PluginException
+	{
+		dcmMap = new HashMap<>();
+		for (Map.Entry<String,String> entry : scanPaths.entrySet())
+		{
+			String seriesUid = entry.getKey();
+			String scanPath = entry.getValue();
+			Map<String,Attributes> dicomObjectMap = new HashMap<>();
 			DicomReceiver dcmRx = new DicomReceiver(seriesUid, dicomObjectMap);
-			PathScan<DicomObject> scanner = DicomToolkit.getToolkit().createPathScan();
+			PathScan<Attributes> scanner = DicomToolkit.getToolkit().createPathScan();
 			scanner.addContext(dcmRx);
 			try
 			{
@@ -191,18 +215,21 @@ public abstract class AbstractConversionHelper
 			dcmMap.putAll(dicomObjectMap);
 		}
 		saveToSpatialDataService();
-		logger.debug(String.format("%d items found for ROI collection %s",
-			dcmMap.size(), collectData.getLabel()));
 	}
 
-	private boolean buildFromSpatialDataService(
-		List<IcrRoicollectiondataSeriesuid> seriesUidList)
+	/**
+	 * Builds the map from the spatial data cache.
+	 *
+	 * @param seriesUids the referenced series instance UIDs
+	 * @return false if the cache holds nothing for these series
+	 */
+	boolean buildFromSpatialDataService(List<String> seriesUids)
 	{
 		List<DicomSpatialData> dsdList = new ArrayList<>();
-		for (IcrRoicollectiondataSeriesuid uid : seriesUidList)
+		for (String seriesUid : seriesUids)
 		{
 			List<DicomSpatialData> found =
-				spatialDataService.findForSeries(uid.getSeriesuid());
+				spatialDataService.findForSeries(seriesUid);
 			if (found != null)
 			{
 				dsdList.addAll(found);
@@ -224,7 +251,7 @@ public abstract class AbstractConversionHelper
 		return true;
 	}
 
-	private DicomSpatialData createDicomSpatialData(DicomObject dcm)
+	private DicomSpatialData createDicomSpatialData(Attributes dcm)
 	{
 		DicomSpatialData dsd = new DicomSpatialData();
 	
@@ -234,18 +261,18 @@ public abstract class AbstractConversionHelper
 		dsd.setStudyUid(dcm.getString(Tag.StudyInstanceUID, ""));
 		dsd.setSeriesUid(dcm.getString(Tag.SeriesInstanceUID, ""));
 		String[] empty = new String[] {};
-		String[] array = dcm.getStrings(Tag.ImagePositionPatient, empty);
-		dsd.setImagePositionPatient(StringUtils.join("\\", array));
-		array = dcm.getStrings(Tag.ImageOrientationPatient, empty);
-		dsd.setImageOrientationPatient(StringUtils.join("\\", array));
-		array = dcm.getStrings(Tag.PixelSpacing, empty);
-		dsd.setPixelSpacing(StringUtils.join("\\", array));
+		String[] array = DicomAttributeUtils.getStrings(dcm, Tag.ImagePositionPatient, empty);
+		dsd.setImagePositionPatient(String.join("\\", array));
+		array = DicomAttributeUtils.getStrings(dcm, Tag.ImageOrientationPatient, empty);
+		dsd.setImageOrientationPatient(String.join("\\", array));
+		array = DicomAttributeUtils.getStrings(dcm, Tag.PixelSpacing, empty);
+		dsd.setPixelSpacing(String.join("\\", array));
 	
 		return dsd;
 	}
 
 	private List<DicomSpatialData> createMultiframeDicomSpatialData(
-		DicomObject dcm)
+		Attributes dcm)
 	{
 		List<DicomSpatialData> dsdList = new ArrayList<>();
 		String sopClassUid = dcm.getString(Tag.SOPClassUID, "");
@@ -253,7 +280,7 @@ public abstract class AbstractConversionHelper
 		String forUid = dcm.getString(Tag.FrameOfReferenceUID, "");
 		String studyUid = dcm.getString(Tag.StudyInstanceUID, "");
 		String seriesUid = dcm.getString(Tag.SeriesInstanceUID, "");
-		int nFrames = dcm.getInt(Tag.NumberOfFrames);
+		int nFrames = dcm.getInt(Tag.NumberOfFrames, 0);
 		for (int i=0; i<nFrames; i++)
 		{
 			DicomSpatialData dsd = new DicomSpatialData();
@@ -274,20 +301,18 @@ public abstract class AbstractConversionHelper
 		return dsdList;
 	}
 
-	private DicomObject createMultiframeSpatialDicom(DicomSpatialData dsd)
+	private Attributes createMultiframeSpatialDicom(DicomSpatialData dsd)
 	{
-		DicomObject dcm = new BasicDicomObject();
-		dcm.putString(Tag.SOPClassUID, VR.UI, dsd.getSopClassUid());
-		dcm.putString(Tag.SOPInstanceUID, VR.UI, dsd.getSopInstanceUid());
-		dcm.putString(Tag.FrameOfReferenceUID, VR.UI,
+		Attributes dcm = new Attributes();
+		dcm.setString(Tag.SOPClassUID, VR.UI, dsd.getSopClassUid());
+		dcm.setString(Tag.SOPInstanceUID, VR.UI, dsd.getSopInstanceUid());
+		dcm.setString(Tag.FrameOfReferenceUID, VR.UI,
 			dsd.getFrameOfReferenceUid());
-		dcm.putString(Tag.StudyInstanceUID, VR.UI, dsd.getStudyUid());
-		dcm.putString(Tag.SeriesInstanceUID, VR.UI, dsd.getSeriesUid());
+		dcm.setString(Tag.StudyInstanceUID, VR.UI, dsd.getStudyUid());
+		dcm.setString(Tag.SeriesInstanceUID, VR.UI, dsd.getSeriesUid());
 		// Create the per-frame sequence, filled in later:
 		// populateMultiframeSpatialDicom()
-		dcm.add(new SequenceDicomElement(
-			Tag.PerFrameFunctionalGroupsSequence, VR.SQ, false, new ArrayList<>(),
-			dcm));
+		dcm.newSequence(Tag.PerFrameFunctionalGroupsSequence, 0);
 
 		dcmMap.put(dcm.getString(Tag.SOPInstanceUID), dcm);
 
@@ -300,7 +325,7 @@ public abstract class AbstractConversionHelper
 		String sopClassUid = dsd.getSopClassUid();
 		if (DicomUtils.isMultiframeImageSopClass(sopClassUid))
 		{
-			DicomObject dcm = dcmMap.get(sopInstUid);
+			Attributes dcm = dcmMap.get(sopInstUid);
 			if (dcm == null)
 			{
 				dcm = createMultiframeSpatialDicom(dsd);
@@ -309,31 +334,31 @@ public abstract class AbstractConversionHelper
 			return;
 		}
 
-		DicomObject dcm =  new BasicDicomObject();
-		dcm.putString(Tag.SOPClassUID, VR.UI, dsd.getSopClassUid());
-		dcm.putString(Tag.SOPInstanceUID, VR.UI, dsd.getSopInstanceUid());
-		dcm.putString(Tag.FrameOfReferenceUID, VR.UI,
+		Attributes dcm =  new Attributes();
+		dcm.setString(Tag.SOPClassUID, VR.UI, dsd.getSopClassUid());
+		dcm.setString(Tag.SOPInstanceUID, VR.UI, dsd.getSopInstanceUid());
+		dcm.setString(Tag.FrameOfReferenceUID, VR.UI,
 			dsd.getFrameOfReferenceUid());
-		dcm.putString(Tag.StudyInstanceUID, VR.UI, dsd.getStudyUid());
-		dcm.putString(Tag.SeriesInstanceUID, VR.UI, dsd.getSeriesUid());
-		dcm.putDoubles(Tag.ImagePositionPatient, VR.DS,
+		dcm.setString(Tag.StudyInstanceUID, VR.UI, dsd.getStudyUid());
+		dcm.setString(Tag.SeriesInstanceUID, VR.UI, dsd.getSeriesUid());
+		dcm.setDouble(Tag.ImagePositionPatient, VR.DS,
 			dsd.fetchImagePositionPatientAsDoubles());
-		dcm.putDoubles(Tag.ImageOrientationPatient, VR.DS,
+		dcm.setDouble(Tag.ImageOrientationPatient, VR.DS,
 			dsd.fetchImageOrientationPatientAsDoubles());
-		dcm.putDoubles(Tag.PixelSpacing, VR.DS, dsd.fetchPixelSpacingAsDoubles());
+		dcm.setDouble(Tag.PixelSpacing, VR.DS, dsd.fetchPixelSpacingAsDoubles());
 
 		dcmMap.put(dcm.getString(Tag.SOPInstanceUID), dcm);
 	}
 
-	private double[] getImageOrientationPatient(DicomObject dcm, int frame)
+	private double[] getImageOrientationPatient(Attributes dcm, int frame)
 	{
-		double[] ori = dcm.getDoubles(new int[] {
+		double[] ori = DicomAttributeUtils.getDoubles(dcm, new int[] {
 			Tag.PerFrameFunctionalGroupsSequence, frame-1,
 			Tag.PlaneOrientationSequence, 0,
 			Tag.ImageOrientationPatient});
 		if ((ori == null) || (ori.length != 6))
 		{
-			ori = dcm.getDoubles(new int[] {
+			ori = DicomAttributeUtils.getDoubles(dcm, new int[] {
 				Tag.SharedFunctionalGroupsSequence, 0,
 				Tag.PlaneOrientationSequence, 0,
 				Tag.ImageOrientationPatient});
@@ -350,9 +375,9 @@ public abstract class AbstractConversionHelper
 		return ori;
 	}
 
-	private double[] getImagePositionPatient(DicomObject dcm, int frame)
+	private double[] getImagePositionPatient(Attributes dcm, int frame)
 	{
-		double[] pos = dcm.getDoubles(new int[] {
+		double[] pos = DicomAttributeUtils.getDoubles(dcm, new int[] {
 			Tag.PerFrameFunctionalGroupsSequence, frame-1,
 			Tag.PlanePositionSequence, 0,
 			Tag.ImagePositionPatient});
@@ -366,15 +391,15 @@ public abstract class AbstractConversionHelper
 		return pos;
 	}
 
-	private double[] getPixelSpacing(DicomObject dcm, int frame)
+	private double[] getPixelSpacing(Attributes dcm, int frame)
 	{
-		double[] spacing = dcm.getDoubles(new int[] {
+		double[] spacing = DicomAttributeUtils.getDoubles(dcm, new int[] {
 			Tag.PerFrameFunctionalGroupsSequence, frame-1,
 			Tag.PixelMeasuresSequence, 0,
 			Tag.PixelSpacing});
 		if ((spacing == null) || (spacing.length != 2))
 		{
-			spacing = dcm.getDoubles(new int[] {
+			spacing = DicomAttributeUtils.getDoubles(dcm, new int[] {
 				Tag.SharedFunctionalGroupsSequence, 0,
 				Tag.PixelMeasuresSequence, 0,
 				Tag.PixelSpacing});
@@ -407,17 +432,17 @@ public abstract class AbstractConversionHelper
 			PluginCode.HttpNotFound);
 	}
 
-	private void populateMultiframeSpatialDicom(DicomObject dcm,
+	private void populateMultiframeSpatialDicom(Attributes dcm,
 		DicomSpatialData dsd)
 	{
 		int frame = dsd.getFrameNumber()-1;
-		dcm.putDoubles(new int[] {Tag.PerFrameFunctionalGroupsSequence, frame,
+		DicomAttributeUtils.setDoubles(dcm, new int[] {Tag.PerFrameFunctionalGroupsSequence, frame,
 			Tag.PlanePositionSequence, 0, Tag.ImagePositionPatient}, VR.DS,
 			dsd.fetchImagePositionPatientAsDoubles());
-		dcm.putDoubles(new int[] {Tag.PerFrameFunctionalGroupsSequence, frame,
+		DicomAttributeUtils.setDoubles(dcm, new int[] {Tag.PerFrameFunctionalGroupsSequence, frame,
 			Tag.PlaneOrientationSequence, 0, Tag.ImageOrientationPatient}, VR.DS,
 			dsd.fetchImageOrientationPatientAsDoubles());
-		dcm.putDoubles(new int[] {Tag.PerFrameFunctionalGroupsSequence, frame,
+		DicomAttributeUtils.setDoubles(dcm, new int[] {Tag.PerFrameFunctionalGroupsSequence, frame,
 			Tag.PixelMeasuresSequence, 0, Tag.PixelSpacing}, VR.DS,
 			dsd.fetchPixelSpacingAsDoubles());
 	}
@@ -430,7 +455,7 @@ public abstract class AbstractConversionHelper
 			return;
 		}
 		List<DicomSpatialData> dsdList = new ArrayList<>();
-		for (DicomObject dcm : dcmMap.values())
+		for (Attributes dcm : dcmMap.values())
 		{
 			if (DicomUtils.isMultiframeImageSopClass(dcm.getString(Tag.SOPClassUID)))
 			{
@@ -471,26 +496,30 @@ public abstract class AbstractConversionHelper
 		}
 	}
 
-	private class DicomReceiver implements PathScanContext<DicomObject>
+	private class DicomReceiver implements PathScanContext<Attributes>
 	{
-		private final Map<String,DicomObject> dcmMap;
+		private final Map<String,Attributes> dcmMap;
 		private final String seriesUid;
 
-		public DicomReceiver(String seriesUid, Map<String,DicomObject> dcmMap)
+		public DicomReceiver(String seriesUid, Map<String,Attributes> dcmMap)
 		{
 			this.seriesUid = seriesUid;
 			this.dcmMap = dcmMap;
 		}
 
 		@Override
-		public void notifyItemFound(File file, DicomObject dcm)
+		public void notifyItemFound(Path path, Attributes dcm)
 		{
 			String uid = dcm.getString(Tag.SeriesInstanceUID);
-			if (seriesUid.equals(uid))
+			if (seriesUid.equals(uid) && DicomAttributeUtils.isScannable(dcm))
 			{
 				// Exclude pixel data to save RAM
-				dcmMap.put(dcm.getString(Tag.SOPInstanceUID),
-					dcm.exclude(new int[] {Tag.PixelData}));
+				Attributes copy = DicomAttributeUtils.withoutPixelData(dcm);
+				// etherj2-core 0.2 reads a functional group only from the
+				// per-frame item when there is one, so give every per-frame
+				// item the shared macros it lacks.
+				DicomAttributeUtils.mergeSharedFunctionalGroups(copy);
+				dcmMap.put(dcm.getString(Tag.SOPInstanceUID), copy);
 			}
 		}
 
