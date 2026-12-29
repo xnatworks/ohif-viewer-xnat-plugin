@@ -24,7 +24,7 @@
     <logger additivity="false" level="DEBUG" name="org.nrg.xnatx.dicomweb">
         <appender-ref ref="ohifviewer"/>
     </logger>
-    <logger additivity="false" level="INFO" name="icr.etherj">
+    <logger additivity="false" level="INFO" name="icr.etherj2">
         <appender-ref ref="ohifviewer"/>
     </logger>
 </configuration>

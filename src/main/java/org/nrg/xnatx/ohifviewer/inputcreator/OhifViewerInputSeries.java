@@ -48,7 +48,7 @@ package org.nrg.xnatx.ohifviewer.inputcreator;
 import org.nrg.xnatx.ohifviewer.ViewerUtils;
 
 import com.google.common.collect.ImmutableList;
-import icr.etherj.dicom.Series;
+import icr.etherj2.dicom.Series;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;

@@ -34,28 +34,28 @@
  *********************************************************************/
 package org.nrg.xnatx.roi.data;
 
-import icr.etherj.StringUtils;
-import icr.etherj.dicom.DicomUtils;
-import icr.etherj.dicom.iod.DerivationImage;
-import icr.etherj.dicom.iod.FunctionalGroupsFrame;
-import icr.etherj.dicom.iod.IodUtils;
-import icr.etherj.dicom.iod.Iods;
-import icr.etherj.dicom.iod.ReferencedSeries;
-import icr.etherj.dicom.iod.Segment;
-import icr.etherj.dicom.iod.Segmentation;
-import icr.etherj.dicom.iod.SegmentationFunctionalGroupsFrame;
-import icr.etherj.dicom.iod.SegmentationPerFrameFunctionalGroups;
-import icr.etherj.dicom.iod.SourceImage;
-import icr.etherj.dicom.iod.module.CommonInstanceReferenceModule;
-import icr.etherj.dicom.iod.module.MultiframeFunctionalGroupsModule;
-import icr.etherj.dicom.iod.module.SegmentationImageModule;
+import icr.etherj2.StringUtils;
+import icr.etherj2.dicom.DicomUtils;
+import icr.etherj2.dicom.iod.DerivationImage;
+import icr.etherj2.dicom.iod.FunctionalGroupsFrame;
+import icr.etherj2.dicom.iod.IodUtils;
+import icr.etherj2.dicom.iod.Iods;
+import icr.etherj2.dicom.iod.ReferencedSeries;
+import icr.etherj2.dicom.iod.Segment;
+import icr.etherj2.dicom.iod.Segmentation;
+import icr.etherj2.dicom.iod.SegmentationFunctionalGroupsFrame;
+import icr.etherj2.dicom.iod.SegmentationPerFrameFunctionalGroups;
+import icr.etherj2.dicom.iod.SourceImage;
+import icr.etherj2.dicom.iod.module.CommonInstanceReferenceModule;
+import icr.etherj2.dicom.iod.module.MultiframeFunctionalGroupsModule;
+import icr.etherj2.dicom.iod.module.SegmentationImageModule;
 import org.nrg.xnatx.plugin.PluginCode;
 import org.nrg.xnatx.plugin.PluginException;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
-import org.dcm4che2.data.DicomObject;
+import org.dcm4che3.data.Attributes;
 import icr.xnat.plugin.roi.entity.Roi;
 import org.nrg.xnatx.roi.Constants;
 
@@ -82,7 +82,7 @@ public class SegmentationRoiCollection extends AbstractRoiCollection
 		setTypeDescription("DICOM Segmentation");
 		try
 		{
-			DicomObject dcm = DicomUtils.readDicomObject(
+			Attributes dcm = DicomUtils.readAttributes(
 				new ByteArrayInputStream(rawBytes));
 			seg = Iods.segmentation(dcm);
 		}

@@ -34,7 +34,7 @@
  *********************************************************************/
 package org.nrg.xnatx.dicomweb.toolkit;
 
-import icr.etherj.StringUtils;
+import icr.etherj2.StringUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.nrg.xnatx.dicomweb.conf.DicomwebDeviceConfiguration;
 import org.nrg.xnatx.dicomweb.entity.DwEntity;

@@ -34,8 +34,8 @@
  *********************************************************************/
 package org.nrg.xnatx.plugin;
 
-import icr.etherj.StringUtils;
-import icr.etherj.Xml;
+import icr.etherj2.StringUtils;
+import icr.etherj2.Xml;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;

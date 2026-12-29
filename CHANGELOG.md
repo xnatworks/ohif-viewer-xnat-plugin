@@ -1,3 +1,16 @@
+**3.9.0**
+
+- Moved from dcm4che 2 to dcm4che 5 so the plugin loads on XNAT 1.11, which no longer ships dcm4che 2. It still works on XNAT 1.10.
+- Replaced etherj-core 1.1.6 (built on dcm4che 2) with etherj2-core 0.2 (built on dcm4che 5).
+- Vendored the EtherJ NIfTI classes, which etherj2-core does not include, into `org.nrg.xnatx.roi.nifti`.
+- Removed the unused `OhifRoiApi.segToNifti()`, whose only call had long been commented out.
+- Dropped the unused `dicom-xnat-mx` dependency; `SOPModel` comes from `dicom-xnat-sop` on both XNAT 1.10 and 1.11.
+- Kept etherj-core 1.1.6's behaviour where etherj2-core 0.2 differs: multi-frame ROI conversion falls back to the shared functional groups, empty image geometry gets the old defaults, and presentation states stay out of scans.
+- An XML document that is not an AIM ImageAnnotationCollection is now rejected with HTTP 422, on upload and on conversion (previously an error 500).
+- ROI uploads, conversions and deletes now work on sites that require a change justification: they record the request's `event_reason`, or `OHIF2` when there is none.
+- Added `META-INF/THIRD-PARTY-NOTICES` to the plugin jar with the licence notices of the bundled and vendored code.
+- Added unit tests (JUnit 5) for the dcm4che 5 helpers, NIfTI reading and writing, multi-frame ROI conversion and the viewer metadata.
+
 **3.8.0**
 
 - Updated codebase to compile in Java21 

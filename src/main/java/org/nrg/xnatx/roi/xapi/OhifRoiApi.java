@@ -36,18 +36,9 @@ package org.nrg.xnatx.roi.xapi;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.google.common.io.ByteStreams;
-import icr.etherj.IoUtils;
-import icr.etherj.StringUtils;
-import icr.etherj.Uids;
-import icr.etherj.dicom.ConversionException;
-import icr.etherj.dicom.DicomToolkit;
-import icr.etherj.dicom.DicomUtils;
-import icr.etherj.dicom.RoiConverter;
-import icr.etherj.dicom.iod.Iods;
-import icr.etherj.dicom.iod.Segmentation;
-import icr.etherj.nifti.Nifti;
-import icr.etherj.nifti.NiftiToolkit;
-import icr.etherj.nifti.NiftiWriter;
+import icr.etherj2.IoUtils;
+import icr.etherj2.StringUtils;
+import icr.etherj2.Uids;
 import org.nrg.xnatx.roi.Constants;
 import org.nrg.xnatx.plugin.ElementPermissions;
 import org.nrg.xnatx.plugin.PluginCode;
@@ -69,8 +60,6 @@ import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 import io.swagger.annotations.ApiResponse;
 import io.swagger.annotations.ApiResponses;
-import java.io.ByteArrayInputStream;
-import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -79,14 +68,13 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.dcm4che2.data.DicomObject;
+import org.dcm4che3.data.Attributes;
 import org.nrg.framework.annotations.XapiRestController;
 import org.nrg.xapi.rest.AbstractXapiProjectRestController;
 import org.nrg.xapi.rest.Experiment;
 import org.nrg.xapi.rest.Project;
 import org.nrg.xapi.rest.XapiRequestMapping;
 import org.nrg.xdat.om.IcrRoicollectiondata;
-import org.nrg.xdat.om.IcrRoicollectiondataSeriesuid;
 import org.nrg.xdat.om.XnatImagescandata;
 import org.nrg.xdat.om.XnatImagesessiondata;
 import org.nrg.xdat.om.XnatProjectdata;
@@ -346,11 +334,6 @@ public class OhifRoiApi extends AbstractXapiProjectRestController
 		String modality = PluginUtils.getImageSessionModality(
 			collectData.getImageSessionData());
 		checkType(requestedType, modality);
-//		if (Constants.Nifti.equals(requestedType) &&
-//			 Constants.Segmentation.equals(collectType))
-//		{
-//			return segToNifti(user, collectData);
-//		}
 		File requestedFile = RoiUtils.getCollectionFile(user, collectData,
 			requestedType);
 		if (!requestedType.equals(collectType) && (requestedFile == null))
@@ -999,7 +982,7 @@ public class OhifRoiApi extends AbstractXapiProjectRestController
 				continue;
 			}
 			spatialDataService.deleteForSeries(seriesUid);
-			Map<String,DicomObject> dcmMap = DsdUtils.getDicomObjectMap(
+			Map<String,Attributes> dcmMap = DsdUtils.getDicomObjectMap(
 				spatialDataService, scanData);
 			DsdUtils.saveToService(spatialDataService, dcmMap);
 		}
@@ -1036,45 +1019,6 @@ public class OhifRoiApi extends AbstractXapiProjectRestController
 		logger.info(message);
 
 		return new Result(message, HttpStatus.OK);
-	}
-
-	private ResponseEntity<InputStreamResource> segToNifti(UserI user,
-		IcrRoicollectiondata collectData) throws PluginException
-	{
-		File segFile = RoiUtils.getCollectionFile(user, collectData,
-			Constants.Segmentation);
-		List<IcrRoicollectiondataSeriesuid> seriesUidList =
-			collectData.getReferences_seriesuid();
-		if (seriesUidList.isEmpty())
-		{
-			throw new PluginException("Unable to locate referenced series UID",
-				PluginCode.HttpUnprocessableEntity);
-		}
-		XnatImagescandata scanData = PluginUtils.getImageScanDataByUid(
-			collectData.getImageSessionData(), seriesUidList.get(0).getSeriesuid());
-		Map<String,DicomObject> dcmMap = DsdUtils.getDicomObjectMap(
-			spatialDataService, scanData);
-
-		Segmentation seg;
-		InputStreamResource isr;
-		try
-		{
-			DicomObject dcm = DicomUtils.readDicomFile(segFile);
-			seg = Iods.segmentation(dcm);
-			RoiConverter converter = DicomToolkit.getToolkit().createRoiConverter();
-			Nifti nifti = converter.toNifti(seg, dcmMap);
-			ByteArrayOutputStream baos = new ByteArrayOutputStream();
-			NiftiWriter writer = NiftiToolkit.getToolkit().createWriter();
-			writer.write(nifti, baos);
-			ByteArrayInputStream bais = new ByteArrayInputStream(baos.toByteArray());
-			isr = new InputStreamResource(bais);
-		}
-		catch (IOException | ConversionException ex)
-		{
-			throw new PluginException(ex.getMessage(),
-				PluginCode.HttpInternalError, ex);
-		}
-		return new ResponseEntity<>(isr, HttpStatus.OK);
 	}
 
 	private void storeAlternateTypes(UserI user, RoiCollection roiCollection)

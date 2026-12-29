@@ -34,9 +34,9 @@
  *********************************************************************/
 package org.nrg.xnatx.dicomweb.service.inputcreator;
 
-import icr.etherj.AbstractPathScan;
+import icr.etherj2.AbstractPathScan;
 import lombok.extern.slf4j.Slf4j;
-import org.dcm4che2.data.Tag;
+import org.dcm4che3.data.Tag;
 import org.dcm4che3.data.Attributes;
 import org.nrg.xnatx.dicomweb.toolkit.IcrDicomFileReader;
 

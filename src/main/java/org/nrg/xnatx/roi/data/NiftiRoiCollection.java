@@ -34,11 +34,11 @@
  *********************************************************************/
 package org.nrg.xnatx.roi.data;
 
-import icr.etherj.StringUtils;
-import icr.etherj.Uids;
-import icr.etherj.nifti.Nifti;
-import icr.etherj.nifti.NiftiReader;
-import icr.etherj.nifti.NiftiToolkit;
+import icr.etherj2.StringUtils;
+import icr.etherj2.Uids;
+import org.nrg.xnatx.roi.nifti.Nifti;
+import org.nrg.xnatx.roi.nifti.NiftiReader;
+import org.nrg.xnatx.roi.nifti.NiftiToolkit;
 import org.nrg.xnatx.plugin.PluginCode;
 import org.nrg.xnatx.plugin.PluginException;
 import java.io.ByteArrayInputStream;

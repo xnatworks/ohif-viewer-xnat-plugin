@@ -48,9 +48,9 @@ import com.google.gson.annotations.SerializedName;
 import org.nrg.xnatx.ohifviewer.ViewerUtils;
 
 import com.google.common.collect.ImmutableList;
-import icr.etherj.dicom.Patient;
-import icr.etherj.dicom.SopInstance;
-import icr.etherj.dicom.Study;
+import icr.etherj2.dicom.Patient;
+import icr.etherj2.dicom.SopInstance;
+import icr.etherj2.dicom.Study;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
